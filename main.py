@@ -1,7 +1,7 @@
 import torch
 from transformers import AutoModel, AutoTokenizer
 
-repo = "athenista/slm-tavenel-jepa-124m"
+repo = "./slm-tavenel-jepa-124m" # "athenista/slm-tavenel-jepa-124m"
 # For a frozen run, add revision="<full Hub commit>" to both calls.
 tokenizer = AutoTokenizer.from_pretrained(repo)
 model = AutoModel.from_pretrained(
