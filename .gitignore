@@ -2,3 +2,5 @@
 slm-tavenel*
 
 __pycache__/
+
+.models/

@@ -21,7 +21,12 @@ from decision import MODEL_ID, DecisionModel, DecisionRequest, Encoder, MinMargi
 
 @asynccontextmanager
 async def lifespan(app):
-    app.state.scorer = DecisionModel(Encoder())
+    reranker = None
+    if path := os.getenv("JEPA_RERANKER_DIR"):
+        from reranker import RelevanceReranker
+
+        reranker = RelevanceReranker(path)
+    app.state.scorer = DecisionModel(Encoder(), reranker=reranker)
     app.state.api_key = os.getenv("JEPA_API_KEY")
     yield
 

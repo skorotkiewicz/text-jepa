@@ -15,6 +15,7 @@ MODEL_ID = "jepa"
 MODEL_DIR = Path(__file__).resolve().parent / "slm-tavenel-jepa-124m"
 MAX_STATE_CHARS = 4_000
 DEFAULT_MIN_MARGIN = 0.05
+RERANKER_WEIGHT = 0.1
 ShortText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=512)]
 Key = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=128)]
 MinMargin = Annotated[float, Field(
@@ -185,8 +186,9 @@ def rounded(value):
 
 
 class DecisionModel:
-    def __init__(self, encoder):
+    def __init__(self, encoder, reranker=None):
         self.encoder = encoder
+        self.reranker = reranker
 
     def decide(self, request):
         state = request.state_text()
@@ -209,6 +211,13 @@ class DecisionModel:
         by_text = dict(zip(texts, vectors))
         sources = torch.stack([by_text[text] for text in evidence])
 
+        relevance = None
+        if self.reranker is not None:
+            descriptions = list(dict.fromkeys(label for _, _, labels, _ in plans for label in labels.values()))
+            relevance_scores, rerank_tokens = self.reranker.score(state, descriptions)
+            relevance = dict(zip(descriptions, relevance_scores))
+            usage += rerank_tokens
+
         answers = {}
         for key, question, labels, prompts in plans:
             options = torch.stack([by_text[prompt] for prompt in prompts])
@@ -223,6 +232,11 @@ class DecisionModel:
                 focus = focus_words(question.instructions)
                 grounded = [choice_evidence(clauses, focus, text) for text in labels.values()]
                 logits = 8 * semantic + 3 * torch.tensor(grounded)
+            if relevance is not None:
+                scores = torch.stack([relevance[label] for label in labels.values()])
+                # Standardize within each question; keep the JEPA and rule scores.
+                adjustment = (scores - scores.mean()) / scores.std(unbiased=False).clamp_min(0.1)
+                logits = logits + RERANKER_WEIGHT * adjustment
             probabilities = logits.softmax(dim=0)
             top = probabilities.topk(2).values
             margin = float(top[0] - top[1])

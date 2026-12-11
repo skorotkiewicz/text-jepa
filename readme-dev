@@ -99,3 +99,27 @@ the target. Only the default localhost JEPA target falls back to JEPA_API_KEY.
 To render a previous run without rerunning the benchmark:
 
 python3 benchmark_html.py /path/to/summary.json
+
+--- Experimental accuracy mode ---
+The optional 23M MS MARCO MiniLM reranker reads the state and each option
+together. Its scores adjust (not replace) the JEPA and rule scores. This is a
+hybrid, not a fine-tune of the 124M checkpoint. It adds inference work and is
+off by default. Once downloaded, inference is local.
+
+.venv/bin/hf download cross-encoder/ms-marco-MiniLM-L6-v2 \
+  --revision 233902d25c440f23af6f7d6e94d2946bac0bee0a \
+  --include 'config.json' 'model.safetensors' 'tokenizer*.json' 'special_tokens_map.json' \
+  --local-dir .models/minilm-reranker
+
+JEPA_RERANKER_DIR=.models/minilm-reranker \
+  .venv/bin/python -m uvicorn api:app --host 127.0.0.1 --port 8001
+
+Both decision routes use the reranker when enabled. The embedding endpoint
+still returns raw JEPA vectors. Input token usage counts both models.
+
+JevBench forced-answer pilot (upstream revision 609a664e):
+- Original (used to choose the blend): JEPA 30/72, hybrid 46/72, Laya 50/72.
+- Easy (not used to choose the blend): JEPA 18/48, hybrid 41/48, Laya 46/48.
+
+These are public benchmark slices. Treat them as initial comparisons, not
+calibration targets or claims about all decision tasks.

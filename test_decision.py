@@ -1,5 +1,7 @@
 import unittest
 
+import torch
+
 from pydantic import ValidationError
 
 from api import SystemOneRequest
@@ -73,6 +75,22 @@ class DecisionTests(unittest.TestCase):
                 self.assertEqual(answer["probabilities"], forced[key]["probabilities"])
                 self.assertFalse(forced[key]["abstained"])
                 self.assertIsNotNone(forced[key][answer["type"]])
+
+    def test_optional_reranker_can_resolve_a_close_choice_and_counts_tokens(self):
+        class Reranker:
+            def score(self, state, labels):
+                assert state == "I was charged twice, please return the money."
+                assert labels == ["refund", "cancel", "information", "other"]
+                return torch.tensor([4.0, -1.0, -1.0, -1.0]), 40
+
+        request = DecisionRequest.model_validate({
+            "model": "jepa", "state": "I was charged twice, please return the money.",
+            "questions": {"intent": {"type": "choice", "instructions": "What does the customer want?",
+                                     "criteria": ["refund", "cancel", "information", "other"]}},
+        })
+        result = DecisionModel(self.model.encoder, reranker=Reranker()).decide(request)
+        self.assertEqual(result["answers"]["intent"]["choice"], "refund")
+        self.assertEqual(result["usage"]["input_tokens"], self.model.decide(request)["usage"]["input_tokens"] + 40)
 
     def test_system_one_defaults_to_forced_answers(self):
         payload = {
