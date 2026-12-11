@@ -2,6 +2,8 @@
 
 Run a local decision API using the 124M SLM-Tavenel JEPA model. It scores options and yes/no questions without generating text.
 
+The checkpoint's training was inspired by Randall Balestriero and Yann LeCun's [*Proving and Improving the Platonic Representation Hypothesis with JEPAs*](https://arxiv.org/abs/2610.39302). It uses a different training recipe.
+
 ## 1. Install and download the model
 
 From the repository root:
