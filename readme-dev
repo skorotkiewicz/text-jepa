@@ -103,16 +103,39 @@ python3 benchmark_html.py /path/to/summary.json
 --- Experimental accuracy mode ---
 The optional 23M MS MARCO MiniLM reranker reads the state and each option
 together. Its scores adjust (not replace) the JEPA and rule scores. This is a
-hybrid, not a fine-tune of the 124M checkpoint. It adds inference work and is
-off by default. Once downloaded, inference is local.
+hybrid, not a fine-tune: both checkpoints are pretrained and inference is
+local. The reranker adds inference work and is off by default.
+
+After installing dependencies (see README.md), run from the project root:
+
+.venv/bin/hf download athenista/slm-tavenel-jepa-124m \
+  --revision ef09fef218b8fea55702bb06ecdcaa5cf2e12bf4 \
+  --local-dir slm-tavenel-jepa-124m
 
 .venv/bin/hf download cross-encoder/ms-marco-MiniLM-L6-v2 \
   --revision 233902d25c440f23af6f7d6e94d2946bac0bee0a \
   --include 'config.json' 'model.safetensors' 'tokenizer*.json' 'special_tokens_map.json' \
   --local-dir .models/minilm-reranker
 
+Optional: verify that both weight files match the ones used for the pilot.
+
+sha256sum -c <<'EOF'
+cb1184e2985c92f5e5a0f091ec4128840b05fbd0bbb8d6569acca92a24f1b136  slm-tavenel-jepa-124m/model.safetensors
+821d1aa69520101d6e0737f78a042ae25b19e5cb9160701909d10434f4aeb0ae  .models/minilm-reranker/model.safetensors
+EOF
+
+Start the hybrid server on port 8002 to leave the baseline on 8001 alone:
+
 JEPA_RERANKER_DIR=.models/minilm-reranker \
-  .venv/bin/python -m uvicorn api:app --host 127.0.0.1 --port 8001
+  .venv/bin/python -m uvicorn api:app --host 127.0.0.1 --port 8002
+
+In another terminal, run the original 72-case JevBench suite:
+
+./banchmark.sh http://127.0.0.1:8002 jepa
+
+The script pins the JevBench revision and prints the JSON and HTML report
+paths. Match the project commit and Python packages when comparing results;
+latency varies with hardware and load.
 
 Both decision routes use the reranker when enabled. The embedding endpoint
 still returns raw JEPA vectors. Input token usage counts both models.
