@@ -1,6 +1,8 @@
 import unittest
 
-from decision import DecisionModel, DecisionRequest, Encoder
+from pydantic import ValidationError
+
+from decision import Choice, DecisionModel, DecisionRequest, Encoder
 
 
 class DecisionTests(unittest.TestCase):
@@ -24,6 +26,18 @@ class DecisionTests(unittest.TestCase):
         self.assertEqual(answers["ball"]["choice"], "r")
         self.assertEqual(answers["box"]["choice"], "b")
         self.assertAlmostEqual(sum(answers["ball"]["probabilities"].values()), 1, places=3)
+
+    def test_choice_accepts_array_and_returns_label(self):
+        criteria = ["blue", "red", "green"]
+        answer = self.decide("The ball is red.", {
+            "ball": {"type": "choice", "instructions": "What color is the ball?", "criteria": criteria},
+        })["ball"]
+        self.assertEqual(answer["choice"], "red")
+        self.assertEqual(list(answer["probabilities"]), criteria)
+
+    def test_choice_rejects_duplicate_list_labels(self):
+        with self.assertRaisesRegex(ValidationError, "must be unique"):
+            Choice(type="choice", instructions="Pick one", criteria=["refund", " refund "])
 
     def test_yes_no_and_negation(self):
         question = {"q": {"type": "noul", "instructions": "Is the box blue?"}}

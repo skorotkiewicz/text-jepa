@@ -33,7 +33,9 @@ Set LAYA_API_KEY before startup to require Authorization: Bearer <key> on
 API requests. Don't expose this development server directly to the internet.
 
 Input state is nonempty text or a JSON object. Questions support:
-- choice: criteria maps option IDs to descriptions; result is the winning ID.
+- choice: criteria can be an object mapping option IDs to descriptions, or a
+  list of unique strings (e.g. ["refund", "cancel"]). Result is the winning
+  ID or list label.
 - noul: a yes/no question with optional true/false criteria descriptions;
   noul above 0.5 favors yes, below 0.5 favors no, and 0.5 is a tie.
 - score: criteria is an ordered list of descriptions; score is a zero-based index.

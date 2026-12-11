@@ -7,7 +7,7 @@ from threading import Lock
 from typing import Annotated, Literal
 
 import torch
-from pydantic import BaseModel, ConfigDict, Field, JsonValue, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, JsonValue, StringConstraints, field_validator
 from torch.nn.functional import normalize
 from transformers import AutoModel, AutoTokenizer
 
@@ -25,7 +25,20 @@ class StrictModel(BaseModel):
 class Choice(StrictModel):
     type: Literal["choice"]
     instructions: ShortText
-    criteria: dict[Key, ShortText] = Field(min_length=2, max_length=16)
+    criteria: (
+        Annotated[dict[Key, ShortText], Field(min_length=2, max_length=16)]
+        | Annotated[list[Key], Field(min_length=2, max_length=16)]
+    )
+
+    @field_validator("criteria")
+    @classmethod
+    def unique_labels(cls, criteria):
+        if isinstance(criteria, list) and len(set(criteria)) != len(criteria):
+            raise ValueError("choice criteria labels must be unique")
+        return criteria
+
+    def labels(self):
+        return self.criteria if isinstance(self.criteria, dict) else {label: label for label in self.criteria}
 
 
 class Noul(StrictModel):
@@ -177,7 +190,7 @@ class DecisionModel:
         plans = []
         for key, question in request.questions.items():
             if isinstance(question, Choice):
-                labels = question.criteria
+                labels = question.labels()
             elif isinstance(question, Score):
                 labels = dict(enumerate(question.criteria))
             else:
