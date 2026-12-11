@@ -1,0 +1,140 @@
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m \
+  pip install torch transformers fastapi uvicorn pydantic --extra-index-url https://download.pytorch.org/whl/cpu
+
+source .venv/bin/activate
+pip install torch transformers==4.57.6 tokenizers==0.22.2 safetensors --extra-index-url https://download.pytorch.org/whl/cpu
+
+--- Local retrieval chat ---
+.venv/bin/python chat.py
+
+Try "What is SLM-Tavenel JEPA?" or "Can you write a story?". Type /quit to exit.
+The checkpoint ranks example messages by embedding similarity; it does not
+generate text. Edit REPLIES in chat.py to add examples and their saved replies.
+Use --min-score to adjust how closely a message must match.
+
+--- JEPA decision API ---
+Install dependencies (skip if already installed):
+.venv/bin/python -m pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
+
+Start the server (loads the local checkpoint once):
+.venv/bin/python -m uvicorn api:app --host 127.0.0.1 --port 8001
+
+curl -sS http://127.0.0.1:8001/v1/decisions \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"jepa","state":"The red ball is inside the blue box.","questions":{
+    "color":{"type":"choice","instructions":"What color is the ball?","criteria":{"r":"Red","b":"Blue","g":"Green"}},
+    "box":{"type":"noul","instructions":"Is the box blue?"}
+  }}' | jq
+
+Use --host 0.0.0.0 to accept LAN requests (use the server's IP in curl).
+Set JEPA_API_KEY before startup to require Authorization: Bearer <key> on
+API requests. If you already configured a token before the rename, set it under
+the new name before restarting to keep authentication enabled. Don't expose this
+development server directly to the internet.
+
+Input state is nonempty text or a JSON object. Questions support:
+- choice: criteria can be an object mapping option IDs to descriptions, or a
+  list of unique strings (e.g. ["refund", "cancel"]). Result is the winning
+  ID or list label.
+- noul: a yes/no question with optional true/false criteria descriptions;
+  noul above 0.5 favors yes, below 0.5 favors no, and 0.5 is a tie.
+- score: criteria is an ordered list of descriptions; score is a zero-based index.
+
+The frozen model embeds state snippets and option prompts (up to 64 tokens
+per embedding). The scorer combines their similarity with simple text-evidence
+rules. It is not a trained QA model. Probabilities are normalized scores, not
+calibrated. answer_confidence is the top score; confidence is its margin over
+the runner-up (except for noul, where it equals answer_confidence). The action
+field reports a heuristic act_probability; the API takes no actions.
+Usage on /v1/decisions counts encoded input tokens, including option prompts.
+
+Abstention: if the unrounded difference between the top two scores is below
+min_margin (top-level request field, default 0.05), abstained is true and the
+choice, score, or noul field is null. The probabilities and margin are still
+returned, including true/false probabilities for noul. act_probability is zero
+when abstaining and equals the margin otherwise. Use min_margin: 0 to disable
+abstention. This also applies to the decision JSON in the chat adapter.
+
+POST /v1/systemone accepts the same payload and uses the same scorer. Its
+min_margin default is 0 for Jev-style clients that require a concrete answer;
+set min_margin explicitly to opt in to abstention. The usual model ID (jepa),
+request limits, and optional bearer token apply to both routes.
+
+/v1/decisions is custom. The server also supports the OpenAI API shapes for
+GET /v1/models, POST /v1/embeddings (text input, 576 floats), and non-streaming
+POST /v1/chat/completions. The chat adapter reads decision JSON from the last
+user message (state and questions; model is optional there) and returns the
+result as a JSON string. It does not answer free-form chat prompts.
+
+Example with the optional OpenAI Python SDK:
+
+    import json
+    import os
+    from openai import OpenAI
+
+    client = OpenAI(base_url="http://127.0.0.1:8001/v1",
+                    api_key=os.getenv("JEPA_API_KEY", "local"))
+    payload = {
+        "state": "The red ball is inside the blue box.",
+        "questions": {"box": {"type": "noul", "instructions": "Is the box blue?"}},
+    }
+    response = client.chat.completions.create(
+        model="jepa", messages=[{"role": "user", "content": json.dumps(payload)}],
+    )
+    print(json.loads(response.choices[0].message.content))
+
+--- JevBench report ---
+Run ./banchmark.sh with the local JEPA server running for both summary.json
+and summary.html. To benchmark a LAN Laya server with the same cases:
+
+./banchmark.sh http://192.168.0.124:8001 laya
+
+The arguments are the server URL and model ID. A base URL uses /v1/decisions
+for laya and /v1/systemone otherwise. You can also pass the full URL ending
+in either route. For authenticated benchmarks, set BENCHMARK_API_KEY for
+the target. Only the default localhost JEPA target falls back to JEPA_API_KEY.
+
+To render a previous run without rerunning the benchmark:
+
+python3 benchmark_html.py /path/to/summary.json
+
+--- Experimental accuracy mode ---
+The optional 23M MS MARCO MiniLM reranker reads the state and each option
+together. Its scores adjust (not replace) the JEPA and rule scores. This is a
+hybrid, not a fine-tune of the 124M checkpoint. It adds inference work and is
+off by default. Once downloaded, inference is local. MiniLM comes from a
+pretrained Hugging Face release; this project does not train its weights.
+
+To recreate the benchmark assets on another machine after installing the
+dependencies, download both exact revisions from the repository root:
+
+.venv/bin/hf download athenista/slm-tavenel-jepa-124m \
+  --revision ef09fef218b8fea55702bb06ecdcaa5cf2e12bf4 \
+  --local-dir slm-tavenel-jepa-124m
+
+.venv/bin/hf download cross-encoder/ms-marco-MiniLM-L6-v2 \
+  --revision 233902d25c440f23af6f7d6e94d2946bac0bee0a \
+  --include 'config.json' 'model.safetensors' 'tokenizer*.json' 'special_tokens_map.json' \
+  --local-dir .models/minilm-reranker
+
+Optional check: sha256sum .models/minilm-reranker/model.safetensors
+Expected: 821d1aa69520101d6e0737f78a042ae25b19e5cb9160701909d10434f4aeb0ae
+
+JEPA_RERANKER_DIR=.models/minilm-reranker \
+  .venv/bin/python -m uvicorn api:app --host 127.0.0.1 --port 8002
+
+In another terminal, run ./banchmark.sh http://127.0.0.1:8002 jepa for the
+original 72 cases. The script pins the JevBench revision. Match the project
+commit and Python packages for comparisons; timings depend on the machine.
+
+Both decision routes use the reranker when enabled. The embedding endpoint
+still returns raw JEPA vectors. Input token usage counts both models.
+
+JevBench forced-answer pilot (upstream revision 609a664e):
+- Original (used to choose the blend): JEPA 30/72, hybrid 46/72, Laya 50/72.
+- Easy (not used to choose the blend): JEPA 18/48, hybrid 41/48, Laya 46/48.
+
+These are public benchmark slices. Treat them as initial comparisons, not
+calibration targets or claims about all decision tasks.
