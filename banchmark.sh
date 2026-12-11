@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -e
 
+script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+
 revision=609a664e81f46e03731600bd7bd9f1b7a61257c5
 endpoint=${1:-http://127.0.0.1:8001}
 work=$(mktemp -d "${TMPDIR:-/tmp}/text-jepa-jevbench.XXXXXX")
@@ -34,3 +36,4 @@ python3 -m jevbench.cli summarize \
   --public-export "$out/summary.json"
 
 printf 'Summary: %s\n' "$out/summary.json"
+python3 "$script_dir/benchmark_html.py" "$out/summary.json"

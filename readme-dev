@@ -84,3 +84,9 @@ Example with the optional OpenAI Python SDK:
         model="jepa", messages=[{"role": "user", "content": json.dumps(payload)}],
     )
     print(json.loads(response.choices[0].message.content))
+
+--- JevBench report ---
+Run ./banchmark.sh with the local server running for both summary.json and
+summary.html. To render a previous run without rerunning the benchmark:
+
+python3 benchmark_html.py /path/to/summary.json
