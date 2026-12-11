@@ -5,3 +5,11 @@ python3 -m venv .venv
 
 source .venv/bin/activate
 pip install torch transformers==4.57.6 tokenizers==0.22.2 safetensors --extra-index-url https://download.pytorch.org/whl/cpu
+
+--- Local retrieval chat ---
+.venv/bin/python chat.py
+
+Try "What is SLM-Tavenel JEPA?" or "Can you write a story?". Type /quit to exit.
+The checkpoint ranks example messages by embedding similarity; it does not
+generate text. Edit REPLIES in chat.py to add examples and their saved replies.
+Use --min-score to adjust how closely a message must match.
