@@ -30,9 +30,9 @@ curl -sS http://127.0.0.1:8001/v1/decisions \
 
 Use --host 0.0.0.0 to accept LAN requests (use the server's IP in curl).
 Set JEPA_API_KEY before startup to require Authorization: Bearer <key> on
-API requests. If you previously used LAYA_API_KEY for this local service, move
-it to JEPA_API_KEY before restarting to keep authentication enabled. Don't
-expose this development server directly to the internet.
+API requests. If you already configured a token before the rename, set it under
+the new name before restarting to keep authentication enabled. Don't expose this
+development server directly to the internet.
 
 Input state is nonempty text or a JSON object. Questions support:
 - choice: criteria can be an object mapping option IDs to descriptions, or a
