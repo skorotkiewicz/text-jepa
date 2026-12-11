@@ -30,9 +30,43 @@ curl -fsS http://127.0.0.1:8001/v1/decisions \
   -H 'Content-Type: application/json' \
   -d '{"model":"jepa","state":"The red ball is inside the blue box.","questions":{
     "color":{"type":"choice","instructions":"What color is the ball?","criteria":["red","blue","green"]}
-  }}'
+  }}' | jq
 ```
 
 Look for `answers.color.choice: "red"`. Confidence scores are heuristic, not calibrated probabilities.
+
+Examples: 
+
+```sh
+curl -sS http://127.0.0.1:8001/v1/decisions \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"jepa","state":"The red ball is inside the blue box.","questions":{
+    "color":{"type":"choice","instructions":"What color is the ball?","criteria":{"r":"Red","b":"Blue","g":"Green"}},
+    "box":{"type":"noul","instructions":"Is the box blue?"}
+  }}' | jq
+
+curl http://127.0.0.1:8001/v1/decisions \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "model": "jepa",
+    "state": "I was charged twice, please return the money.",
+    "questions": {
+      "intent": {
+        "type": "choice",
+        "instructions": "What does the customer want?",
+        "criteria": ["refund", "cancel", "information", "other"]
+      },
+      "urgency": {
+        "type": "score",
+        "instructions": "Rate urgency.",
+        "criteria": ["routine", "low", "moderate", "high", "critical"]
+      },
+      "sensitive": {
+        "type": "noul",
+        "instructions": "Is this a fraud/security issue?"
+      }
+    }
+  }' | jq
+```
 
 See the [API docs](http://127.0.0.1:8001/docs) while the server is running, or run `.venv/bin/python chat.py` for a simple retrieval chat demo.
