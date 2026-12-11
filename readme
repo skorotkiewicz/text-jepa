@@ -13,3 +13,58 @@ Try "What is SLM-Tavenel JEPA?" or "Can you write a story?". Type /quit to exit.
 The checkpoint ranks example messages by embedding similarity; it does not
 generate text. Edit REPLIES in chat.py to add examples and their saved replies.
 Use --min-score to adjust how closely a message must match.
+
+--- Laya decision API ---
+Install dependencies (skip if already installed):
+.venv/bin/python -m pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
+
+Start the server (loads the local checkpoint once):
+.venv/bin/python -m uvicorn api:app --host 127.0.0.1 --port 8001
+
+curl -sS http://127.0.0.1:8001/v1/decisions \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"laya","state":"The red ball is inside the blue box.","questions":{
+    "color":{"type":"choice","instructions":"What color is the ball?","criteria":{"r":"Red","b":"Blue","g":"Green"}},
+    "box":{"type":"noul","instructions":"Is the box blue?"}
+  }}' | jq
+
+Use --host 0.0.0.0 to accept LAN requests (use the server's IP in curl).
+Set LAYA_API_KEY before startup to require Authorization: Bearer <key> on
+API requests. Don't expose this development server directly to the internet.
+
+Input state is nonempty text or a JSON object. Questions support:
+- choice: criteria maps option IDs to descriptions; result is the winning ID.
+- noul: a yes/no question with optional true/false criteria descriptions;
+  noul above 0.5 favors yes, below 0.5 favors no, and 0.5 is a tie.
+- score: criteria is an ordered list of descriptions; score is a zero-based index.
+
+The frozen model embeds state snippets and option prompts (up to 64 tokens
+per embedding). The scorer combines their similarity with simple text-evidence
+rules. It is not a trained QA model. Probabilities are normalized scores, not
+calibrated. answer_confidence is the top score; confidence is its margin over
+the runner-up (except for noul, where it equals answer_confidence). The action
+field reports that same margin as act_probability; the API takes no actions.
+Usage on /v1/decisions counts encoded input tokens, including option prompts.
+
+/v1/decisions is custom. The server also supports the OpenAI API shapes for
+GET /v1/models, POST /v1/embeddings (text input, 576 floats), and non-streaming
+POST /v1/chat/completions. The chat adapter reads decision JSON from the last
+user message (state and questions; model is optional there) and returns the
+result as a JSON string. It does not answer free-form chat prompts.
+
+Example with the optional OpenAI Python SDK:
+
+    import json
+    import os
+    from openai import OpenAI
+
+    client = OpenAI(base_url="http://127.0.0.1:8001/v1",
+                    api_key=os.getenv("LAYA_API_KEY", "local"))
+    payload = {
+        "state": "The red ball is inside the blue box.",
+        "questions": {"box": {"type": "noul", "instructions": "Is the box blue?"}},
+    }
+    response = client.chat.completions.create(
+        model="laya", messages=[{"role": "user", "content": json.dumps(payload)}],
+    )
+    print(json.loads(response.choices[0].message.content))

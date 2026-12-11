@@ -131,6 +131,7 @@ def polarity_evidence(clauses, question):
     focus = focus_words(question)
     if not focus:
         return 0.0
+    final_term = next(term for term in reversed(words(question)) if term in focus)
     assessments = []
     for tokens in clauses:
         matches = []
@@ -140,9 +141,16 @@ def polarity_evidence(clauses, question):
             matches.extend((term, i, -1) for i, token in enumerate(tokens) if token in _OPPOSITES.get(term, set()))
         if not matches:
             continue
-        coverage = len({term for term, _, _ in matches}) / len(focus)
-        if coverage < 0.5 and not any(negated(tokens, i) for _, i, _ in matches):
+        matched = {term for term, _, _ in matches}
+        coverage = len(matched) / len(focus)
+        has_relation = bool(matched.intersection(_OPPOSITES))
+        explicit_request = "request" in focus and "please" in tokens and final_term in matched
+        if final_term not in matched and not (has_relation and coverage >= 0.5):
             continue
+        if coverage < 0.5 and not explicit_request and not any(negated(tokens, i) for _, i, _ in matches):
+            continue
+        if final_term not in matched:
+            coverage *= 0.5
         span = max(i for _, i, _ in matches) - min(i for _, i, _ in matches)
         strength = coverage / (1 + 0.12 * span)
         negative = any(sign < 0 or negated(tokens, i) for _, i, sign in matches)
