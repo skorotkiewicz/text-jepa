@@ -14,7 +14,7 @@ The checkpoint ranks example messages by embedding similarity; it does not
 generate text. Edit REPLIES in chat.py to add examples and their saved replies.
 Use --min-score to adjust how closely a message must match.
 
---- Laya decision API ---
+--- JEPA decision API ---
 Install dependencies (skip if already installed):
 .venv/bin/python -m pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
 
@@ -23,14 +23,16 @@ Start the server (loads the local checkpoint once):
 
 curl -sS http://127.0.0.1:8001/v1/decisions \
   -H 'Content-Type: application/json' \
-  -d '{"model":"laya","state":"The red ball is inside the blue box.","questions":{
+  -d '{"model":"jepa","state":"The red ball is inside the blue box.","questions":{
     "color":{"type":"choice","instructions":"What color is the ball?","criteria":{"r":"Red","b":"Blue","g":"Green"}},
     "box":{"type":"noul","instructions":"Is the box blue?"}
   }}' | jq
 
 Use --host 0.0.0.0 to accept LAN requests (use the server's IP in curl).
-Set LAYA_API_KEY before startup to require Authorization: Bearer <key> on
-API requests. Don't expose this development server directly to the internet.
+Set JEPA_API_KEY before startup to require Authorization: Bearer <key> on
+API requests. If you previously used LAYA_API_KEY for this local service, move
+it to JEPA_API_KEY before restarting to keep authentication enabled. Don't
+expose this development server directly to the internet.
 
 Input state is nonempty text or a JSON object. Questions support:
 - choice: criteria can be an object mapping option IDs to descriptions, or a
@@ -61,12 +63,12 @@ Example with the optional OpenAI Python SDK:
     from openai import OpenAI
 
     client = OpenAI(base_url="http://127.0.0.1:8001/v1",
-                    api_key=os.getenv("LAYA_API_KEY", "local"))
+                    api_key=os.getenv("JEPA_API_KEY", "local"))
     payload = {
         "state": "The red ball is inside the blue box.",
         "questions": {"box": {"type": "noul", "instructions": "Is the box blue?"}},
     }
     response = client.chat.completions.create(
-        model="laya", messages=[{"role": "user", "content": json.dumps(payload)}],
+        model="jepa", messages=[{"role": "user", "content": json.dumps(payload)}],
     )
     print(json.loads(response.choices[0].message.content))

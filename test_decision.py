@@ -11,8 +11,9 @@ class DecisionTests(unittest.TestCase):
         cls.model = DecisionModel(Encoder())
 
     def decide(self, state, questions):
-        payload = DecisionRequest.model_validate({"model": "laya", "state": state, "questions": questions})
+        payload = DecisionRequest.model_validate({"model": "jepa", "state": state, "questions": questions})
         result = self.model.decide(payload)
+        self.assertEqual(result["model"], "jepa")
         self.assertGreater(result["usage"]["input_tokens"], 0)
         self.assertEqual(result["usage"]["output_tokens"], 0)
         return result["answers"]

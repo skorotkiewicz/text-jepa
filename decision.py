@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, JsonValue, StringConstraints,
 from torch.nn.functional import normalize
 from transformers import AutoModel, AutoTokenizer
 
-MODEL_ID = "laya"
+MODEL_ID = "jepa"
 MODEL_DIR = Path(__file__).resolve().parent / "slm-tavenel-jepa-124m"
 MAX_STATE_CHARS = 4_000
 ShortText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=512)]

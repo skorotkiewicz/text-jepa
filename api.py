@@ -22,7 +22,7 @@ from decision import MODEL_ID, DecisionModel, DecisionRequest, Encoder, StrictMo
 @asynccontextmanager
 async def lifespan(app):
     app.state.scorer = DecisionModel(Encoder())
-    app.state.api_key = os.getenv("LAYA_API_KEY")
+    app.state.api_key = os.getenv("JEPA_API_KEY")
     yield
 
 
@@ -33,7 +33,7 @@ def authorize(request: Request, authorization: Annotated[str | None, Header()] =
         raise HTTPException(401, "Invalid or missing bearer token", headers={"WWW-Authenticate": "Bearer"})
 
 
-app = FastAPI(title="Laya decision API", lifespan=lifespan, dependencies=[Depends(authorize)])
+app = FastAPI(title="JEPA decision API", lifespan=lifespan, dependencies=[Depends(authorize)])
 
 
 def error_payload(message, status, code=None, param=None):
