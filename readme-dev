@@ -57,6 +57,11 @@ returned, including true/false probabilities for noul. act_probability is zero
 when abstaining and equals the margin otherwise. Use min_margin: 0 to disable
 abstention. This also applies to the decision JSON in the chat adapter.
 
+POST /v1/systemone accepts the same payload and uses the same scorer. Its
+min_margin default is 0 for Jev-style clients that require a concrete answer;
+set min_margin explicitly to opt in to abstention. The usual model ID (jepa),
+request limits, and optional bearer token apply to both routes.
+
 /v1/decisions is custom. The server also supports the OpenAI API shapes for
 GET /v1/models, POST /v1/embeddings (text input, 576 floats), and non-streaming
 POST /v1/chat/completions. The chat adapter reads decision JSON from the last

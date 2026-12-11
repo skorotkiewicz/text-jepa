@@ -71,4 +71,6 @@ curl http://127.0.0.1:8001/v1/decisions \
 
 If the top two scores differ by less than `0.05`, the API returns `"abstained": true` and a `null` answer (`choice`, `score`, or `noul`). It still returns the scores and their `margin`. Set a top-level `"min_margin": 0` to disable abstention, or raise it to abstain more often.
 
+Jev-style clients can use `POST /v1/systemone` with the same request and `model: "jepa"`. This route defaults to `min_margin: 0` so benchmark runners get a concrete answer. `/v1/decisions` still abstains by default.
+
 See the [API docs](http://127.0.0.1:8001/docs) while the server is running, or run `.venv/bin/python chat.py` for a simple retrieval chat demo.

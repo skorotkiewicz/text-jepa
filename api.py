@@ -1,4 +1,4 @@
-"""Serve the custom decision route and a small OpenAI-compatible API subset."""
+"""Serve typed decision routes and a small OpenAI-compatible API subset."""
 
 import base64
 import json
@@ -16,7 +16,7 @@ from fastapi.responses import JSONResponse
 from pydantic import Field, StringConstraints, ValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from decision import MODEL_ID, DecisionModel, DecisionRequest, Encoder, StrictModel
+from decision import MODEL_ID, DecisionModel, DecisionRequest, Encoder, MinMargin, StrictModel
 
 
 @asynccontextmanager
@@ -91,6 +91,17 @@ def run_decision(scorer, payload):
 
 @app.post("/v1/decisions")
 def create_decision(payload: DecisionRequest, request: Request):
+    return run_decision(request.app.state.scorer, payload)
+
+
+class SystemOneRequest(DecisionRequest):
+    # Jev-style clients can expect a concrete answer even when scores nearly tie.
+    min_margin: MinMargin = 0.0
+
+
+@app.post("/v1/systemone")
+def create_system_one(payload: SystemOneRequest, request: Request):
+    """Score typed decisions, with abstention off unless requested."""
     return run_decision(request.app.state.scorer, payload)
 
 

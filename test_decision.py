@@ -2,6 +2,7 @@ import unittest
 
 from pydantic import ValidationError
 
+from api import SystemOneRequest
 from decision import Choice, DecisionModel, DecisionRequest, Encoder
 
 
@@ -72,6 +73,21 @@ class DecisionTests(unittest.TestCase):
                 self.assertEqual(answer["probabilities"], forced[key]["probabilities"])
                 self.assertFalse(forced[key]["abstained"])
                 self.assertIsNotNone(forced[key][answer["type"]])
+
+    def test_system_one_defaults_to_forced_answers(self):
+        payload = {
+            "model": "jepa", "state": "The box is empty.",
+            "questions": {"box": {"type": "noul", "instructions": "Is the box blue?"}},
+        }
+        default = self.model.decide(SystemOneRequest.model_validate(payload))["answers"]["box"]
+        self.assertFalse(default["abstained"])
+        self.assertIsInstance(default["noul"], float)
+
+        payload["min_margin"] = 0.05
+        opted_in = self.model.decide(SystemOneRequest.model_validate(payload))["answers"]["box"]
+        self.assertTrue(opted_in["abstained"])
+        self.assertIsNone(opted_in["noul"])
+        self.assertEqual(opted_in["probabilities"], default["probabilities"])
 
     def test_can_raise_abstention_threshold(self):
         answer = self.decide("The box is blue.", {

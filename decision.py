@@ -17,6 +17,10 @@ MAX_STATE_CHARS = 4_000
 DEFAULT_MIN_MARGIN = 0.05
 ShortText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=512)]
 Key = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=128)]
+MinMargin = Annotated[float, Field(
+    ge=0, le=1, strict=True,
+    description="Abstain when the top two scores differ by less than this amount. Set to 0 to disable.",
+)]
 
 
 class StrictModel(BaseModel):
@@ -63,10 +67,7 @@ class DecisionRequest(StrictModel):
     model: str
     state: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_STATE_CHARS)] | dict[str, JsonValue]
     questions: dict[Key, Question] = Field(min_length=1, max_length=16)
-    min_margin: float = Field(
-        default=DEFAULT_MIN_MARGIN, ge=0, le=1, strict=True,
-        description="Abstain when the top two scores differ by less than this amount. Set to 0 to disable.",
-    )
+    min_margin: MinMargin = DEFAULT_MIN_MARGIN
 
     def state_text(self):
         if isinstance(self.state, str):
