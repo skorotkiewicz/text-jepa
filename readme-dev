@@ -86,7 +86,16 @@ Example with the optional OpenAI Python SDK:
     print(json.loads(response.choices[0].message.content))
 
 --- JevBench report ---
-Run ./banchmark.sh with the local server running for both summary.json and
-summary.html. To render a previous run without rerunning the benchmark:
+Run ./banchmark.sh with the local JEPA server running for both summary.json
+and summary.html. To benchmark a LAN Laya server with the same cases:
+
+./banchmark.sh http://192.168.0.124:8001 laya
+
+The arguments are the server URL and model ID. A base URL uses /v1/decisions
+for laya and /v1/systemone otherwise. You can also pass the full URL ending
+in either route. For authenticated benchmarks, set BENCHMARK_API_KEY for
+the target. Only the default localhost JEPA target falls back to JEPA_API_KEY.
+
+To render a previous run without rerunning the benchmark:
 
 python3 benchmark_html.py /path/to/summary.json
