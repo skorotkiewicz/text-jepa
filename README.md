@@ -69,4 +69,6 @@ curl http://127.0.0.1:8001/v1/decisions \
   }' | jq
 ```
 
+If the top two scores differ by less than `0.05`, the API returns `"abstained": true` and a `null` answer (`choice`, `score`, or `noul`). It still returns the scores and their `margin`. Set a top-level `"min_margin": 0` to disable abstention, or raise it to abstain more often.
+
 See the [API docs](http://127.0.0.1:8001/docs) while the server is running, or run `.venv/bin/python chat.py` for a simple retrieval chat demo.

@@ -47,8 +47,15 @@ per embedding). The scorer combines their similarity with simple text-evidence
 rules. It is not a trained QA model. Probabilities are normalized scores, not
 calibrated. answer_confidence is the top score; confidence is its margin over
 the runner-up (except for noul, where it equals answer_confidence). The action
-field reports that same margin as act_probability; the API takes no actions.
+field reports a heuristic act_probability; the API takes no actions.
 Usage on /v1/decisions counts encoded input tokens, including option prompts.
+
+Abstention: if the unrounded difference between the top two scores is below
+min_margin (top-level request field, default 0.05), abstained is true and the
+choice, score, or noul field is null. The probabilities and margin are still
+returned, including true/false probabilities for noul. act_probability is zero
+when abstaining and equals the margin otherwise. Use min_margin: 0 to disable
+abstention. This also applies to the decision JSON in the chat adapter.
 
 /v1/decisions is custom. The server also supports the OpenAI API shapes for
 GET /v1/models, POST /v1/embeddings (text input, 576 floats), and non-streaming

@@ -14,6 +14,7 @@ from transformers import AutoModel, AutoTokenizer
 MODEL_ID = "jepa"
 MODEL_DIR = Path(__file__).resolve().parent / "slm-tavenel-jepa-124m"
 MAX_STATE_CHARS = 4_000
+DEFAULT_MIN_MARGIN = 0.05
 ShortText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=512)]
 Key = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=128)]
 
@@ -62,6 +63,10 @@ class DecisionRequest(StrictModel):
     model: str
     state: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_STATE_CHARS)] | dict[str, JsonValue]
     questions: dict[Key, Question] = Field(min_length=1, max_length=16)
+    min_margin: float = Field(
+        default=DEFAULT_MIN_MARGIN, ge=0, le=1, strict=True,
+        description="Abstain when the top two scores differ by less than this amount. Set to 0 to disable.",
+    )
 
     def state_text(self):
         if isinstance(self.state, str):
@@ -219,19 +224,23 @@ class DecisionModel:
                 logits = 8 * semantic + 3 * torch.tensor(grounded)
             probabilities = logits.softmax(dim=0)
             top = probabilities.topk(2).values
-            margin = rounded(top[0] - top[1])
+            margin = float(top[0] - top[1])
+            abstained = margin < request.min_margin
+            keys = list(labels)
+            scores = {key: rounded(p) for key, p in zip(keys, probabilities)}
             answer = {
                 "type": question.type,
-                "confidence": margin,
+                "abstained": abstained,
+                "margin": rounded(margin),
+                "confidence": rounded(margin),
                 "answer_confidence": rounded(top[0]),
-                "action": {"act_probability": margin},
+                "probabilities": scores,
+                "action": {"act_probability": 0.0 if abstained else rounded(margin)},
             }
-            keys = list(labels)
             if isinstance(question, Noul):
-                answer["noul"] = rounded(probabilities[keys.index("true")])
+                answer["noul"] = None if abstained else scores["true"]
                 answer["confidence"] = answer["answer_confidence"]
             else:
-                answer[question.type] = keys[probabilities.argmax().item()]
-                answer["probabilities"] = {key: rounded(p) for key, p in zip(keys, probabilities)}
+                answer[question.type] = None if abstained else keys[probabilities.argmax().item()]
             answers[key] = answer
         return {"model": MODEL_ID, "answers": answers, "usage": {"input_tokens": usage, "output_tokens": 0}}
